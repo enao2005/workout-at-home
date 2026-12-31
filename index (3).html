@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ワークアウトタイマー v8.1</title>
+    <style>
+        :root {
+            --primary: #FF5722;
+            --primary-dark: #E64A19;
+            --rest: #4CAF50;
+            --prep: #FFEB3B;
+            --switch: #00BCD4;
+            --bg: #121212;
+            --card-bg: #1E1E1E;
+            --card-bg-light: #2A2A2A;
+            --text: #FFFFFF;
+            --text-muted: #B0B0B0;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        h1, h2, h3 { text-align: center; }
+        
+        #selection-screen, #reorder-screen, #workout-screen { display: none; }
+        #selection-screen { display: block; }
+        
+        .category-title {
+            background: #333;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        .workout-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--card-bg);
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+        }
+        .workout-item label {
+            flex-grow: 1;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .side-tag {
+            font-size: 11px;
+            background: #00838F;
+            color: #FFF;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 6px;
+        }
+        .youtube-link {
+            color: #FF0000;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: bold;
+            padding: 5px 8px;
+            border: 1px solid #FF0000;
+            border-radius: 4px;
+        }
+        .youtube-link:hover { background: #FF0000; color: #FFF; }
+        
+        .start-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            position: sticky;
+            bottom: 20px;
+            z-index: 10;
+        }
+        .start-btn:disabled { background-color: #555; cursor: not-allowed; }
+        
+        .reorder-item {
+            display: flex; align-items: center; justify-content: space-between;
+            background: var(--card-bg-light); padding: 12px; margin-bottom: 8px; border-radius: 6px;
+        }
+        .reorder-btns button {
+            background: #555; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin-left: 5px;
+        }
+        .reorder-btns button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .timer-circle {
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: conic-gradient(var(--primary) 100%, #333 0%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 20px auto;
+            position: relative;
+            transition: background 1s linear;
+        }
+        .timer-inner {
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .time-left { font-size: 64px; font-weight: bold; margin: 0; line-height: 1; }
+        .phase-text { font-size: 20px; color: var(--primary); font-weight: bold; margin-bottom: 5px;}
+        .current-workout { font-size: 24px; font-weight: bold; margin: 15px 0 5px; min-height: 32px; }
+        .next-workout { font-size: 15px; color: var(--text-muted); min-height: 20px; }
+        
+        .calorie-badge {
+            display: inline-block;
+            background: #333;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            color: #FFC107;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+        
+        .streak-badge {
+            display: inline-block;
+            background: #E64A19;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            color: #FFF;
+            margin-top: 5px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .description-box {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            text-align: left;
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+        .controls { margin-top: 20px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;}
+        .ctrl-btn {
+            padding: 12px 10px;
+            font-size: 14px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            flex: 1;
+            min-width: 75px;
+        }
+        .btn-pause { background: #FFC107; color: #000; }
+        .btn-video { background: #E91E63; color: #FFF; }
+        .btn-skip { background: #2196F3; color: #FFF; }
+        .btn-stop { background: #F44336; color: #FFF; }
+        
+        .card-panel {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .history-list {
+            max-height: 220px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        .history-card {
+            background: var(--card-bg-light);
+            padding: 10px 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+        .history-header {
+            display: flex; justify-content: space-between; color: #FFC107; font-weight: bold; margin-bottom: 5px;
+        }
+        .history-items {
+            color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .btn-green { background: #4CAF50; color:#FFF; border:none; padding:6px 12px; border-radius:4px; cursor:pointer;}
+        .btn-green:hover { background: #45a049; }
+        .btn-small { background: #444; color:#FFF; border:none; padding:5px 10px; border-radius:4px; cursor:pointer; font-size:12px; }
+        .btn-small:hover { background: #666; }
+        
+        input[type="text"], select {
+            padding: 8px; border-radius: 4px; border: 1px solid #555;
+            background: #1E1E1E; color: #FFF; font-size: 14px;
+        }
+
+        .mode-btn-group {
+            display: flex; gap: 8px; justify-content: center; margin-top: 10px;
+        }
+        .mode-btn {
+            flex: 1; padding: 10px; border: 1px solid #555; border-radius: 6px;
+            background: #2A2A2A; color: #FFF; font-weight: bold; cursor: pointer;
+        }
+        .mode-btn.active {
+            background: var(--primary); border-color: var(--primary);
+        }
+
+        .sound-settings {
+            margin-top: 12px; background: var(--card-bg-light); padding: 12px; border-radius: 6px;
+        }
+        .bgm-row {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+        }
+        .bgm-row label { font-size: 12px; color: var(--text-muted); width: 85px; flex-shrink: 0; }
+        .bgm-row select { flex: 1; }
+        
+        .bgm-rename-box {
+            display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid #444;
+        }
+        .bgm-rename-row {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+        }
+        .bgm-rename-row span { font-size: 12px; color: var(--text-muted); width: 70px; }
+        .bgm-rename-row input { flex: 1; padding: 6px; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+<!-- 1. 選択画面 -->
+<div class="container" id="selection-screen">
+    <h1>ワークアウトタイマー <span style="font-size: 14px; color: #FFC107;">v8.1</span></h1>
+    
+    <!-- 種目数モード選択 -->
+    <div class="card-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:14px; font-weight:bold;">種目数を選択</span>
+            <span style="font-size:13px; color:var(--text-muted);">体重: <b>100 kg</b></span>
+        </div>
+        <div class="mode-btn-group">
+            <button class="mode-btn active" data-count="10">10種目</button>
+            <button class="mode-btn" data-count="15">15種目</button>
+            <button class="mode-btn" data-count="20">20種目</button>
+        </div>
+    </div>
+
+    <!-- プリセット呼び出し (8枠) -->
+    <div class="card-panel">
+        <h3 style="margin-top:0; font-size:16px;">プリセット (お気に入り) 呼び出し</h3>
+        <div id="preset-buttons" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center;">
+        </div>
+    </div>
+
+    <!-- サウンド設定 (BGM / メトロノーム / 音なし) -->
+    <div class="card-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:15px; font-weight:bold;">サウンド設定</span>
+            <select id="sound-mode-select">
+                <option value="bgm">🎵 BGM</option>
+                <option value="metronome">⏱ メトロノーム</option>
+                <option value="none">🔇 音なし</option>
+            </select>
+        </div>
+
+        <!-- BGM設定エリア -->
+        <div id="bgm-config-area" class="sound-settings">
+            <div class="bgm-row">
+                <label>運動中BGM:</label>
+                <select id="workout-bgm-select"></select>
+                <button class="btn-small" id="preview-workout-bgm">▶ 試聴</button>
+            </div>
+            <div class="bgm-row">
+                <label>休憩/準備:</label>
+                <select id="rest-bgm-select"></select>
+                <button class="btn-small" id="preview-rest-bgm">▶ 試聴</button>
+            </div>
+            <div style="text-align:right; margin-top:6px;">
+                <button class="btn-small" id="toggle-bgm-rename">✏️ BGMの名前を編集</button>
+            </div>
+            <div id="bgm-rename-box" class="bgm-rename-box">
+                <div class="bgm-rename-row"><span>bgm1.mp3</span><input type="text" id="bgm-name-0"></div>
+                <div class="bgm-rename-row"><span>bgm2.mp3</span><input type="text" id="bgm-name-1"></div>
+                <div class="bgm-rename-row"><span>bgm3.mp3</span><input type="text" id="bgm-name-2"></div>
+                <div class="bgm-rename-row"><span>bgm4.mp3</span><input type="text" id="bgm-name-3"></div>
+                <div class="bgm-rename-row"><span>bgm5.mp3</span><input type="text" id="bgm-name-4"></div>
+                <button class="btn-green" id="save-bgm-names" style="width:100%; margin-top:5px;">名前を保存</button>
+            </div>
+        </div>
+
+        <!-- メトロノーム設定エリア -->
+        <div id="metronome-config-area" class="sound-settings" style="display:none;">
+            <div class="bgm-row" style="margin-bottom:0;">
+                <label>テンポ(BPM):</label>
+                <select id="metronome-bpm-select">
+                    <option value="60">60 BPM (1秒に1回・ゆっくり)</option>
+                    <option value="80">80 BPM (ややゆっくり)</option>
+                    <option value="100" selected>100 BPM (標準)</option>
+                    <option value="120">120 BPM (テンポ良し)</option>
+                </select>
+                <button class="btn-small" id="preview-metronome">▶ 試聴</button>
+            </div>
+            <p style="font-size:11px; color:var(--text-muted); margin:6px 0 0 0;">
+                ※休憩中・準備中も一定のリズムで鳴り続けます。
+            </p>
+        </div>
+    </div>
+
+    <!-- 履歴パネル -->
+    <div class="card-panel" id="history-section">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+            <h3 style="margin:0; font-size:16px;">過去のワークアウト履歴</h3>
+            <div>
+                <button class="btn-green" id="export-csv-btn" style="font-size:12px; margin-right:5px;">CSV保存</button>
+                <button class="btn-green" id="clear-history-btn" style="background:#555; font-size:12px;">履歴消去</button>
+            </div>
+        </div>
+        <div class="history-list" id="history-list-container"></div>
+    </div>
+
+    <p style="text-align:center; font-weight:bold;">
+        種目を選択してください（現在: <span id="select-count">0</span>/<span id="target-count-display">10</span>）
+        <button class="btn-small" id="clear-selection-btn" style="margin-left:10px;">選択クリア</button>
+    </p>
+
+    <div id="workout-list"></div>
+    <button class="start-btn" id="to-reorder-btn" disabled>次へ (順番確認・保存)</button>
+</div>
+
+<!-- 2. 順番変更画面 -->
+<div class="container" id="reorder-screen">
+    <h1>順番の確認・変更 <span style="font-size: 14px; color: #FFC107;">v8.1</span></h1>
+    <p style="text-align:center; font-size:13px; color:var(--text-muted);">矢印ボタンで順番を入れ替えられます</p>
+    
+    <div class="card-panel" id="reorder-list"></div>
+    
+    <div style="display:flex; gap:10px; margin-bottom: 20px;">
+        <button class="ctrl-btn btn-pause" id="back-to-selection-btn" style="flex:1;">戻る</button>
+        <button class="start-btn" id="final-start-btn" style="flex:2; margin-top:0; position:static;">ワークアウト開始</button>
+    </div>
+
+    <!-- プリセット保存エリア（誤操作防止のため下部に配置） -->
+    <div class="card-panel" style="border: 1px solid #444;">
+        <h3 style="margin-top:0; font-size:15px;">この構成をプリセットに保存</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="preset-name" placeholder="プリセット名 (例: 朝トレ)" style="flex:1; min-width:140px;">
+            <select id="preset-slot">
+                <option value="0">枠1</option>
+                <option value="1">枠2</option>
+                <option value="2">枠3</option>
+                <option value="3">枠4</option>
+                <option value="4">枠5</option>
+                <option value="5">枠6</option>
+                <option value="6">枠7</option>
+                <option value="7">枠8</option>
+            </select>
+            <button class="btn-green" id="save-preset-btn">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 3. ワークアウト画面 -->
+<div class="container" id="workout-screen">
+    <div class="current-workout" id="current-name">準備中...</div>
+    <div class="next-workout" id="next-name"></div>
+    <div>
+        <div class="calorie-badge" id="calorie-display">累計消費: 0.0 kcal</div>
+        <div class="streak-badge" id="streak-display" style="display:none;">🔥 連続記録</div>
+    </div>
+    
+    <div class="timer-circle" id="timer-circle">
+        <div class="timer-inner">
+            <div class="phase-text" id="phase-text">WORKOUT</div>
+            <div class="time-left" id="time-left">40</div>
+        </div>
+    </div>
+    
+    <div class="description-box" id="description-text"></div>
+    
+    <div class="controls">
+        <button class="ctrl-btn btn-pause" id="pause-btn">一時停止</button>
+        <button class="ctrl-btn btn-video" id="video-btn">🎥 動画</button>
+        <button class="ctrl-btn btn-skip" id="skip-btn">スキップ ⏭</button>
+        <button class="ctrl-btn btn-stop" id="stop-btn">終了</button>
+    </div>
+</div>
+
+<audio id="workout-bgm" loop preload="none"></audio>
+<audio id="rest-bgm" loop preload="none"></audio>
+<audio id="preview-audio" preload="none"></audio>
+
+<script>
+    const WEIGHT_KG = 100;
+    const REST_METS = 1.5;
+    const SWITCH_DURATION = 5; // 左右切り替え時間（秒）
+
+    // hasSides: true の種目は「前半30秒 → 切り替え5秒 → 後半30秒」（計60秒運動＝通常の1.5倍）
+    const allWorkouts = [
+        { category: "脚（下半身）", name: "ヒップリフト", mets: 3.5, hasSides: false, desc: "息を吐きながら、かかとで床を押すようにお尻をゆっくり持ち上げます。肩から膝が一直線になる位置で1〜2秒キープし、お尻をキュッと締めます。息を吸いながらゆっくり下ろします。", url: "https://www.youtube.com/results?search_query=ヒップリフト+やり方" },
+        { category: "脚（下半身）", name: "ワイドスクワット", mets: 3.5, hasSides: false, desc: "息を吸いながら、膝がつま先と同じ方向を向くように意識して、お尻を真下に沈めます。太ももが床と平行になる手前で止め、かかとで踏み込んで立ち上がります。", url: "https://www.youtube.com/results?search_query=ワイドスクワット+やり方" },
+        { category: "脚（下半身）", name: "カーフレイズ", mets: 3.5, hasSides: false, desc: "ふくらはぎを意識しながら、かかとをゆっくりと限界まで高く引き上げます。頂点で1秒キープした後、かかとが床につくギリギリまでコントロールして下ろします。", url: "https://www.youtube.com/results?search_query=カーフレイズ+やり方" },
+        { category: "脚（下半身）", name: "ドンキーキック", mets: 3.5, hasSides: true, desc: "片膝を90度に曲げたまま、足裏で天井を押し上げるようにお尻の力で脚を持ち上げます。お尻が収縮するのを感じたら、ゆっくり元の位置に戻します。", url: "https://www.youtube.com/results?search_query=ドンキーキック+やり方" },
+        { category: "脚（下半身）", name: "ファイヤハイドラント", mets: 3.5, hasSides: true, desc: "片膝を90度に曲げたまま、犬がマーキングをするように真横へ脚を開き上げます。限界まで上げたらゆっくりと閉じます。", url: "https://www.youtube.com/results?search_query=ファイヤハイドラント+やり方" },
+        { category: "脚（下半身）", name: "スクワット", mets: 5.0, hasSides: false, desc: "後ろにある見えない椅子に座るようにお尻を後ろへ引きながら、太ももが床と平行になるまでしゃがみます。足の裏全体で床を押して立ち上がります。", url: "https://www.youtube.com/results?search_query=スクワット+やり方+正しい" },
+        { category: "脚（下半身）", name: "ランジ", mets: 5.0, hasSides: true, desc: "片足を大きく前に踏み出し、上体をまっすぐ保ったまま、前後の膝が90度になるまで真下に腰を沈めます。前足のかかとで床を強く蹴り、元の姿勢に戻ります。", url: "https://www.youtube.com/results?search_query=ランジ+やり方" },
+        { category: "脚（下半身）", name: "サイドランジ", mets: 5.0, hasSides: true, desc: "片足を大きく真横へ踏み出し、踏み出した側の膝を曲げてお尻を後ろに引き込みます。踏み出した足で床を蹴って元の位置に戻ります。", url: "https://www.youtube.com/results?search_query=サイドランジ+やり方" },
+        { category: "脚（下半身）", name: "ウォールシット", mets: 5.0, hasSides: false, desc: "背中を壁に沿わせて滑り降り、膝と股関節が90度になる位置で静止します。膝がつま先より前に出ないように足の位置を調整します。", url: "https://www.youtube.com/results?search_query=ウォールシット+やり方" },
+        { category: "脚（下半身）", name: "ブルガリアンスクワット", mets: 8.0, hasSides: true, desc: "前の脚に体重を乗せ、背筋を伸ばしたまま、前膝が90度になるまで腰をまっすぐ下に沈めます。前足のかかとで踏み込んで立ち上がります。", url: "https://www.youtube.com/results?search_query=ブルガリアンスクワット+やり方" },
+        { category: "脚（下半身）", name: "クラムシェル", mets: 3.5, hasSides: true, desc: "横向きに寝て両膝を重ねます。貝殻が開くようにかかとをつけたまま上側の膝をパカッと開きます。骨盤が後ろに倒れないように注意します。", url: "https://www.youtube.com/results?search_query=クラムシェル+筋トレ" },
+        { category: "脚（下半身）", name: "サイド・レッグレイズ", mets: 3.5, hasSides: true, desc: "横向きに寝て上側の脚を伸ばし、かかとから天井に向けてゆっくり引き上げます。つま先は正面かやや下を向けたままにします。", url: "https://www.youtube.com/results?search_query=サイドレッグレイズ+やり方" },
+        { category: "脚（下半身）", name: "フロッグ・ポンプ", mets: 3.5, hasSides: false, desc: "仰向けで足裏を合わせてカエルの足の形を作ります。足の側面で床を押し、お尻をギュッと締めて持ち上げます。", url: "https://www.youtube.com/results?search_query=フロッグポンプ+やり方" },
+        { category: "脚（下半身）", name: "ヒップリフト・マーチ", mets: 3.5, hasSides: false, desc: "ヒップリフトでお尻を浮かせたまま、足踏みするように片足ずつ胸に引き寄せます。骨盤が左右に傾かないように体幹を保ちます。", url: "https://www.youtube.com/results?search_query=ヒップリフトマーチ+やり方" },
+        { category: "脚（下半身）", name: "リバース・ランジ", mets: 5.0, hasSides: true, desc: "片足を大きく後ろへ引き、前後の膝が90度になるまで腰を沈めます。前足のかかとで踏み込んで戻ります。", url: "https://www.youtube.com/results?search_query=リバースランジ+やり方" },
+        { category: "脚（下半身）", name: "カーシー・ランジ", mets: 5.0, hasSides: true, desc: "お辞儀をするように片足をもう片方の斜め後ろに交差させて引き、腰を落とします。上体は正面を向けたまま行います。", url: "https://www.youtube.com/results?search_query=カーシーランジ+やり方" },
+        { category: "脚（下半身）", name: "シングルレッグ・ルーマニアンデッドリフト", mets: 5.0, hasSides: true, desc: "片足立ちで軸足の膝を少し曲げ、背筋を伸ばしたまま上体を前に倒し、浮かせた脚を後ろへ伸ばします。太もも裏の伸びを感じます。", url: "https://www.youtube.com/results?search_query=シングルレッグルーマニアンデッドリフト+やり方" },
+        { category: "脚（下半身）", name: "スケーター・ジャンプ", mets: 8.0, hasSides: false, desc: "スピードスケートのように左右斜め前へ大きく連続してジャンプし、片足で着地します。着地時にグラつかないようにブレーキをかけます。", url: "https://www.youtube.com/results?search_query=スケータージャンプ+やり方" },
+        { category: "脚（下半身）", name: "スクワット・ジャンプ", mets: 8.0, hasSides: false, desc: "深くしゃがんだ状態から腕の反動も使って真上へ力強くジャンプします。着地は膝を柔らかく曲げてショックを吸収します。", url: "https://www.youtube.com/results?search_query=スクワットジャンプ+やり方" },
+        { category: "脚（下半身）", name: "ジャンピング・ランジ", mets: 8.0, hasSides: false, desc: "ランジの姿勢から真上にジャンプし、空中で前後の脚を入れ替えて着地します。姿勢が崩れないように体幹を締めます。", url: "https://www.youtube.com/results?search_query=ジャンピングランジ+やり方" },
+        
+        { category: "お腹（体幹）", name: "クランチ", mets: 3.5, hasSides: false, desc: "息を吐きながら、おへそを覗き込むように背中を丸め、肩甲骨が床から離れる位置まで上体を起こします。息を吸いながらゆっくり戻します。", url: "https://www.youtube.com/results?search_query=クランチ+やり方" },
+        { category: "お腹（体幹）", name: "ヒールタッチクランチ", mets: 3.5, hasSides: false, desc: "息を吐きながら、右手で右かかとをタッチするように体を真横に曲げます。次に左手で左かかとをタッチします。これを交互に繰り返します。", url: "https://www.youtube.com/results?search_query=ヒールタッチクランチ+やり方" },
+        { category: "お腹（体幹）", name: "プランク", mets: 5.0, hasSides: false, desc: "腰を浮かせて、頭からかかとまでを板のように一直線にします。お尻が上がったり腰が反ったりしないよう、体を真っ直ぐに保ちます。", url: "https://www.youtube.com/results?search_query=プランク+やり方" },
+        { category: "お腹（体幹）", name: "レッグレイズ", mets: 5.0, hasSides: false, desc: "息を吐きながら床と垂直になるまで両脚を持ち上げます。息を吸いながら、かかとが床につくギリギリのところまでゆっくり下ろします。", url: "https://www.youtube.com/results?search_query=レッグレイズ+やり方" },
+        { category: "お腹（体幹）", name: "ロシアンツイスト", mets: 5.0, hasSides: false, desc: "両手を胸の前で組み、息を吐きながら上半身を右に大きく捻ります。続いて左に捻ります。おへそから上全体を捻るように意識します。", url: "https://www.youtube.com/results?search_query=ロシアンツイスト+やり方" },
+        { category: "お腹（体幹）", name: "サイドプランク", mets: 5.0, hasSides: true, desc: "横向きに寝て肩の下に肘をつき、腰を浮かせて頭から足元まで一直線を作ります。下側の脇腹でお腹を引き上げる意識を持ちます。", url: "https://www.youtube.com/results?search_query=サイドプランク+やり方" },
+        { category: "お腹（体幹）", name: "フラッターキック", mets: 5.0, hasSides: false, desc: "両足を床から浮かせ、膝を伸ばしたまま、水泳のバタ足のように両脚を小刻みに上下に動かし続けます。腰が浮かないように固定します。", url: "https://www.youtube.com/results?search_query=フラッターキック+やり方" },
+        { category: "お腹（体幹）", name: "バイシクルクランチ", mets: 8.0, hasSides: false, desc: "自転車を漕ぐように右膝を胸に引き寄せ、同時に上体を捻って左肘と右膝を近づけます。左右交互にリズミカルに行います。", url: "https://www.youtube.com/results?search_query=バイシクルクランチ+やり方" },
+        { category: "お腹（体幹）", name: "マウンテンクライマー", mets: 8.0, hasSides: false, desc: "腕立て伏せの姿勢から、走るようなイメージで右膝、左膝を交互に胸へ素早く引き寄せます。重心を低く保ちます。", url: "https://www.youtube.com/results?search_query=マウンテンクライマー+やり方" },
+        { category: "お腹（体幹）", name: "V字腹筋", mets: 8.0, hasSides: false, desc: "息を吐きながら、両手と両足を同時に持ち上げ、お尻を支点にして体全体で「V」の字を作ります。ゆっくり元の姿勢に戻ります。", url: "https://www.youtube.com/results?search_query=V字腹筋+やり方" },
+        { category: "お腹（体幹）", name: "デッドバグ", mets: 3.5, hasSides: false, desc: "仰向けで手足を浮かせ、対角の手足を床すれすれまで伸ばします。腰が床から浮かないように背中全体を押し付け続けるのが最大のコツです。", url: "https://www.youtube.com/results?search_query=デッドバグ+やり方" },
+        { category: "お腹（体幹）", name: "リバース・クランチ", mets: 3.5, hasSides: false, desc: "仰向けで膝を浮かせ、下腹部の力で骨盤を丸め込みお尻を浮かせます。反動を使わずにゆっくりコントロールします。", url: "https://www.youtube.com/results?search_query=リバースクランチ+やり方" },
+        { category: "お腹（体幹）", name: "クロスボディ・クランチ", mets: 3.5, hasSides: true, desc: "仰向けで片足をもう片方の膝に乗せ（4の字）、上体を起こしながら反対の肘を近づけるように捻ります。", url: "https://www.youtube.com/results?search_query=クロスボディクランチ+やり方" },
+        { category: "お腹（体幹）", name: "シットアップ", mets: 5.0, hasSides: false, desc: "仰向けで膝を立て、背中を丸めながら完全に上体を起こします。下ろす動作（ネガティブ）をゆっくり行うとより効果的です。", url: "https://www.youtube.com/results?search_query=シットアップ+やり方" },
+        { category: "お腹（体幹）", name: "トゥタッチ・クランチ", mets: 5.0, hasSides: false, desc: "仰向けで両足を天井にまっすぐ伸ばし、上体を起こして両手でつま先をタッチします。脚が動かないように固定します。", url: "https://www.youtube.com/results?search_query=トゥタッチクランチ+やり方" },
+        { category: "お腹（体幹）", name: "ベア・プランク", mets: 5.0, hasSides: false, desc: "四つんばいから両膝を数センチだけ浮かせ、背中を平らに保ってキープします。スネと床が平行になる低い姿勢を保ちます。", url: "https://www.youtube.com/results?search_query=ベアプランク+やり方" },
+        { category: "お腹（体幹）", name: "バードドッグ・クランチ", mets: 5.0, hasSides: true, desc: "四つんばいから対角の手足を伸ばし、息を吐きながらお腹の下で肘と膝をくっつけます。お腹をギュッと覗き込みます。", url: "https://www.youtube.com/results?search_query=バードドッグクランチ+やり方" },
+        { category: "お腹（体幹）", name: "スパイダーマン・プランク", mets: 8.0, hasSides: false, desc: "プランク姿勢から、片膝を同側の肘の外側に近づけるように真横から大きく引き上げます。腰が下がらないように注意します。", url: "https://www.youtube.com/results?search_query=スパイダーマンプランク+やり方" },
+        { category: "お腹（体幹）", name: "プランク・ジャック", mets: 8.0, hasSides: false, desc: "プランク姿勢のまま、両足をジャンプさせて開閉を繰り返します。お尻が上下に跳ねないように骨盤を固定します。", url: "https://www.youtube.com/results?search_query=プランクジャック+やり方" },
+        { category: "お腹（体幹）", name: "ホロウ・ホールド", mets: 8.0, hasSides: false, desc: "仰向けで手足を伸ばして浮かせ、体全体で浅いお椀（バナナ）の形を作りキープします。必ず腰（背中下部）を床に密着させます。", url: "https://www.youtube.com/results?search_query=ホロウホールド+やり方" },
+
+        { category: "背中", name: "バックエクステンション", mets: 3.5, hasSides: false, desc: "息を吐きながら、背中の筋肉を意識してゆっくりと上体をそらし、胸を床から浮かせます。頂点で1秒静止し、ゆっくり下ろします。", url: "https://www.youtube.com/results?search_query=バックエクステンション+やり方" },
+        { category: "背中", name: "タオル・ラットプルダウン", mets: 3.5, hasSides: false, desc: "タオルを両手で張り、息を吐きながら胸の前に向かって引き下げます。肩甲骨を中央にギュッと寄せ、ゆっくり頭上へ戻します。", url: "https://www.youtube.com/results?search_query=タオルラットプルダウン+やり方" },
+        { category: "背中", name: "バードドッグ", mets: 3.5, hasSides: true, desc: "四つんばいから、右腕を前方へ、左足を後方へ、床と平行になるまで同時にまっすぐ伸ばします。数秒キープして戻し、反対も行います。", url: "https://www.youtube.com/results?search_query=バードドッグ+やり方" },
+        { category: "背中", name: "ベントオーバーロウ", mets: 3.5, hasSides: false, desc: "上体を45度前傾させます。息を吐きながら、肩甲骨を中央に寄せて両肘を背中の後ろへ高く引き上げ、ゆっくり腕を戻します。", url: "https://www.youtube.com/results?search_query=ベントオーバーロウ+自重+やり方" },
+        { category: "背中", name: "スーパーマン", mets: 5.0, hasSides: false, desc: "うつ伏せから、息を吐きながら両手と両胸、両足を同時に床から高く持ち上げます。数秒キープし、息を吸いながらゆっくり下ろします。", url: "https://www.youtube.com/results?search_query=スーパーマン+筋トレ+やり方" },
+        { category: "背中", name: "リバース・スノーエンジェル", mets: 5.0, hasSides: false, desc: "胸を浮かせ、両手を前方から円を描くようにお尻の横まで動かします。肩甲骨を強く寄せ、再び前方へ戻します。", url: "https://www.youtube.com/results?search_query=リバーススノーエンジェル+やり方" },
+        { category: "背中", name: "プローン・YTIレイズ", mets: 5.0, hasSides: false, desc: "胸を浮かせ、両手を「Y」の字に開いて持ち上げキープ。次に「T」の字でキープ。最後に「I」の字で体の横に沿わせてキープします。", url: "https://www.youtube.com/results?search_query=プローンYTIレイズ+やり方" },
+        { category: "背中", name: "グッドモーニング", mets: 5.0, hasSides: false, desc: "膝を軽く曲げたまま、お辞儀をするように上体を前に倒します。太もも裏の伸びと背中の緊張を感じたら、起き上がります。", url: "https://www.youtube.com/results?search_query=グッドモーニング+筋トレ+やり方" },
+        { category: "背中", name: "スイマー", mets: 5.0, hasSides: false, desc: "うつ伏せから手足を浮かせ、右手と左足、左手と右足を交互に、水泳のバタ足のようなイメージで素早く上下に動かし続けます。", url: "https://www.youtube.com/results?search_query=スイマー+筋トレ+やり方" },
+        { category: "背中", name: "プランク・ロウ", mets: 8.0, hasSides: false, desc: "腕立て伏せの姿勢から、体幹を固定したまま右手の肘を天井に向けて引き上げます。下ろして次は左手の肘を引き上げます。", url: "https://www.youtube.com/results?search_query=プランクロウ+やり方" },
+        { category: "背中", name: "ウォール・スライド", mets: 3.5, hasSides: false, desc: "壁に背中・後頭部・腕をぴったりつけます。壁から腕が離れないように「W」から「Y」の字へスライドさせます。腰が反らないように注意。", url: "https://www.youtube.com/results?search_query=ウォールスライド+やり方" },
+        { category: "背中", name: "プローン・Wレイズ", mets: 3.5, hasSides: false, desc: "うつ伏せで両腕を「W」の形にします。上体は起こさず、肩甲骨を寄せる力だけで両腕を浮かせてキープし、下ろします。", url: "https://www.youtube.com/results?search_query=プローンWレイズ+やり方" },
+        { category: "背中", name: "タオル・シーテッドロウ", mets: 3.5, hasSides: true, desc: "長座で片足にタオルを引っかけます。足でタオルを前に押しつつ、両腕でお腹の横へ強く引き込みます。タオルは常にピンと張ります。", url: "https://www.youtube.com/results?search_query=タオルシーテッドロウ+やり方" },
+        { category: "背中", name: "スキャプラ・プッシュアップ", mets: 5.0, hasSides: false, desc: "腕立ての姿勢で肘を伸ばしたまま固定します。肩甲骨を寄せて胸を沈め、次に床を強く押して肩甲骨を広げて背中を丸めます。", url: "https://www.youtube.com/results?search_query=スキャプラプッシュアップ+やり方" },
+        { category: "背中", name: "スーパーマン・プルダウン", mets: 5.0, hasSides: false, desc: "スーパーマンの姿勢で上体と脚を浮かせ、空中で懸垂をするように両肘を脇腹へ強く引きます。背中の強い収縮を感じます。", url: "https://www.youtube.com/results?search_query=スーパーマンプルダウン+やり方" },
+        { category: "背中", name: "インチワーム", mets: 5.0, hasSides: false, desc: "立った状態から前屈し、両手で床を歩いてプランク姿勢になります。次に足で歩いて手に近づき立ち上がります。", url: "https://www.youtube.com/results?search_query=インチワーム+やり方" },
+        { category: "背中", name: "ドルフィン・プランク", mets: 5.0, hasSides: false, desc: "肘プランクから、お尻を天井へ高く上げて体で「く」の字を作ります。両腕で床を強く押して背中をストレッチします。", url: "https://www.youtube.com/results?search_query=ドルフィンプランク+やり方" },
+        { category: "背中", name: "プランク・ローテーション", mets: 8.0, hasSides: false, desc: "腕立ての姿勢から、体を右に大きく開いて右手を天井へ伸ばします（T字）。下の手でしっかり体を支えて胸を開きます。", url: "https://www.youtube.com/results?search_query=プランクローテーション+やり方" },
+        { category: "背中", name: "バックエクステンション・ツイスト", mets: 8.0, hasSides: false, desc: "うつ伏せから背筋で上体を浮かせながら、左右交互に上半身を捻ります。腰を反りすぎないようにコントロールします。", url: "https://www.youtube.com/results?search_query=バックエクステンションツイスト+やり方" },
+        { category: "背中", name: "リバース・プランク", mets: 8.0, hasSides: false, desc: "長座からお尻の後ろに手をつき、かかとと両手で床を押して体を一直線に持ち上げます。お尻が下がらないようにキープします。", url: "https://www.youtube.com/results?search_query=リバースプランク+やり方" }
+    ];
+
+    let targetCount = 10;
+    let selectedIndices = [];
+    let selectedExercises = [];
+    let currentExerciseIndex = 0;
+    let timerId = null;
+    let timeLeft = 0;
+    let currentPhaseTotal = 40;
+    // phase: 'prep' | 'workout' | 'workout_side1' | 'switch' | 'workout_side2' | 'rest'
+    let currentPhase = 'prep';
+    let isPaused = false;
+    let accumulatedCalories = 0;
+    let wakeLock = null;
+
+    // プリセット (8枠)
+    let presets = [null, null, null, null, null, null, null, null];
+    try {
+        const saved = JSON.parse(localStorage.getItem('workout_presets'));
+        if (Array.isArray(saved)) {
+            saved.forEach((p, i) => { if (i < 8) presets[i] = p; });
+        }
+    } catch (e) {}
+
+    // BGM名前設定
+    let bgmNames = ["BGM 1", "BGM 2", "BGM 3", "BGM 4", "BGM 5"];
+    try {
+        const savedNames = JSON.parse(localStorage.getItem('bgm_names'));
+        if (Array.isArray(savedNames) && savedNames.length === 5) bgmNames = savedNames;
+    } catch (e) {}
+
+    // メトロノーム用 Web Audio API
+    let audioCtx = null;
+    let metronomeTimerId = null;
+    let isPreviewingMetronome = false;
+    let currentPreviewBtn = null;
+
+    function playMetronomeClick() {
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        } catch (e) {}
+    }
+
+    function startMetronome() {
+        stopMetronome();
+        const bpm = parseInt(document.getElementById('metronome-bpm-select').value, 10) || 100;
+        const intervalMs = Math.round(60000 / bpm);
+        playMetronomeClick();
+        metronomeTimerId = setInterval(playMetronomeClick, intervalMs);
+    }
+
+    function stopMetronome() {
+        if (metronomeTimerId) {
+            clearInterval(metronomeTimerId);
+            metronomeTimerId = null;
+        }
+    }
+
+    // DOM Elements
+    const selectionScreen = document.getElementById('selection-screen');
+    const reorderScreen = document.getElementById('reorder-screen');
+    const workoutScreen = document.getElementById('workout-screen');
+    const workoutListDiv = document.getElementById('workout-list');
+    const selectCountSpan = document.getElementById('select-count');
+    const targetCountDisplay = document.getElementById('target-count-display');
+    const toReorderBtn = document.getElementById('to-reorder-btn');
+    const reorderListDiv = document.getElementById('reorder-list');
+    const finalStartBtn = document.getElementById('final-start-btn');
+    const backToSelectionBtn = document.getElementById('back-to-selection-btn');
+    
+    const soundModeSelect = document.getElementById('sound-mode-select');
+    const bgmConfigArea = document.getElementById('bgm-config-area');
+    const metronomeConfigArea = document.getElementById('metronome-config-area');
+    const workoutBgmSelect = document.getElementById('workout-bgm-select');
+    const restBgmSelect = document.getElementById('rest-bgm-select');
+    const metronomeBpmSelect = document.getElementById('metronome-bpm-select');
+    const workoutBgmAudio = document.getElementById('workout-bgm');
+    const restBgmAudio = document.getElementById('rest-bgm');
+    const previewAudio = document.getElementById('preview-audio');
+    
+    const currentNameDiv = document.getElementById('current-name');
+    const nextNameDiv = document.getElementById('next-name');
+    const phaseTextDiv = document.getElementById('phase-text');
+    const timeLeftDiv = document.getElementById('time-left');
+    const timerCircleDiv = document.getElementById('timer-circle');
+    const descriptionBox = document.getElementById('description-text');
+    const calorieDisplay = document.getElementById('calorie-display');
+    const streakDisplay = document.getElementById('streak-display');
+    
+    const pauseBtn = document.getElementById('pause-btn');
+    const videoBtn = document.getElementById('video-btn');
+    const skipBtn = document.getElementById('skip-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const historyListContainer = document.getElementById('history-list-container');
+    const clearHistoryBtn = document.getElementById('clear-history-btn');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+
+    // 種目数モード切り替え
+    function setTargetCount(count) {
+        targetCount = count;
+        targetCountDisplay.innerText = count;
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.classList.toggle('active', parseInt(btn.dataset.count) === count);
+        });
+        if (selectedIndices.length > targetCount) {
+            selectedIndices = selectedIndices.slice(0, targetCount);
+            syncCheckboxes();
+        }
+        updateSelectionUI();
+    }
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => setTargetCount(parseInt(btn.dataset.count)));
+    });
+
+    document.getElementById('clear-selection-btn').addEventListener('click', () => {
+        selectedIndices = [];
+        syncCheckboxes();
+        updateSelectionUI();
+    });
+
+    function syncCheckboxes() {
+        document.querySelectorAll('#workout-list input[type="checkbox"]').forEach(cb => {
+            cb.checked = selectedIndices.includes(parseInt(cb.value));
+        });
+    }
+
+    // BGMドロップダウンの生成と名前反映
+    function renderBgmSelects() {
+        const curW = workoutBgmSelect.value || localStorage.getItem('workout_bgm') || 'bgm1.mp3';
+        const curR = restBgmSelect.value || localStorage.getItem('rest_bgm') || 'bgm2.mp3';
+        workoutBgmSelect.innerHTML = '';
+        restBgmSelect.innerHTML = '';
+        for (let i = 0; i < 5; i++) {
+            const file = `bgm${i + 1}.mp3`;
+            const label = `${bgmNames[i]} (${file})`;
+            const opt1 = document.createElement('option');
+            opt1.value = file; opt1.innerText = label;
+            workoutBgmSelect.appendChild(opt1);
+
+            const opt2 = document.createElement('option');
+            opt2.value = file; opt2.innerText = label;
+            restBgmSelect.appendChild(opt2);
+
+            document.getElementById(`bgm-name-${i}`).value = bgmNames[i];
+        }
+        workoutBgmSelect.value = curW;
+        restBgmSelect.value = curR;
+        workoutBgmAudio.src = workoutBgmSelect.value;
+        restBgmAudio.src = restBgmSelect.value;
+    }
+
+    renderBgmSelects();
+
+    // サウンドモード復元
+    const savedSoundMode = localStorage.getItem('sound_mode') || 'bgm';
+    soundModeSelect.value = savedSoundMode;
+    metronomeBpmSelect.value = localStorage.getItem('metronome_bpm') || '100';
+    updateSoundConfigUI();
+
+    function updateSoundConfigUI() {
+        stopPreview();
+        const mode = soundModeSelect.value;
+        bgmConfigArea.style.display = (mode === 'bgm') ? 'block' : 'none';
+        metronomeConfigArea.style.display = (mode === 'metronome') ? 'block' : 'none';
+        localStorage.setItem('sound_mode', mode);
+    }
+
+    soundModeSelect.addEventListener('change', updateSoundConfigUI);
+    workoutBgmSelect.addEventListener('change', () => {
+        stopPreview();
+        workoutBgmAudio.src = workoutBgmSelect.value;
+        localStorage.setItem('workout_bgm', workoutBgmSelect.value);
+    });
+    restBgmSelect.addEventListener('change', () => {
+        stopPreview();
+        restBgmAudio.src = restBgmSelect.value;
+        localStorage.setItem('rest_bgm', restBgmSelect.value);
+    });
+    metronomeBpmSelect.addEventListener('change', () => {
+        localStorage.setItem('metronome_bpm', metronomeBpmSelect.value);
+        if (isPreviewingMetronome) startMetronome();
+    });
+
+    // BGM名前編集
+    document.getElementById('toggle-bgm-rename').addEventListener('click', () => {
+        const box = document.getElementById('bgm-rename-box');
+        box.style.display = (box.style.display === 'block') ? 'none' : 'block';
+    });
+    document.getElementById('save-bgm-names').addEventListener('click', () => {
+        for (let i = 0; i < 5; i++) {
+            const val = document.getElementById(`bgm-name-${i}`).value.trim();
+            bgmNames[i] = val || `BGM ${i + 1}`;
+        }
+        localStorage.setItem('bgm_names', JSON.stringify(bgmNames));
+        renderBgmSelects();
+        document.getElementById('bgm-rename-box').style.display = 'none';
+        alert("BGMの名前を保存しました。");
+    });
+
+    // 試聴機能
+    function stopPreview() {
+        try { previewAudio.pause(); previewAudio.currentTime = 0; } catch (e) {}
+        if (isPreviewingMetronome) {
+            stopMetronome();
+            isPreviewingMetronome = false;
+        }
+        if (currentPreviewBtn) {
+            currentPreviewBtn.innerText = "▶ 試聴";
+            currentPreviewBtn = null;
+        }
+    }
+
+    function toggleAudioPreview(src, btn) {
+        if (currentPreviewBtn === btn) {
+            stopPreview();
+            return;
+        }
+        stopPreview();
+        previewAudio.src = src;
+        previewAudio.currentTime = 0;
+        previewAudio.play().then(() => {
+            btn.innerText = "⏹ 停止";
+            currentPreviewBtn = btn;
+        }).catch(() => {
+            alert(`「${src}」を再生できませんでした。HTMLと同じフォルダにファイルがあるか確認してください。`);
+        });
+    }
+
+    document.getElementById('preview-workout-bgm').addEventListener('click', (e) => {
+        toggleAudioPreview(workoutBgmSelect.value, e.target);
+    });
+    document.getElementById('preview-rest-bgm').addEventListener('click', (e) => {
+        toggleAudioPreview(restBgmSelect.value, e.target);
+    });
+    document.getElementById('preview-metronome').addEventListener('click', (e) => {
+        if (isPreviewingMetronome) {
+            stopPreview();
+        } else {
+            stopPreview();
+            isPreviewingMetronome = true;
+            currentPreviewBtn = e.target;
+            e.target.innerText = "⏹ 停止";
+            startMetronome();
+        }
+    });
+
+    // プリセット関連
+    function renderPresetButtons() {
+        const container = document.getElementById('preset-buttons');
+        container.innerHTML = '';
+        presets.forEach((p, idx) => {
+            let btn = document.createElement('button');
+            btn.className = 'ctrl-btn ' + (p ? 'btn-green' : '');
+            btn.style.background = p ? '#4CAF50' : '#555';
+            btn.style.color = '#FFF';
+            btn.innerText = p ? `${p.name} (${p.indices.length})` : `枠${idx + 1}`;
+            btn.disabled = !p;
+            btn.onclick = () => loadPreset(idx);
+            container.appendChild(btn);
+        });
+    }
+
+    function loadPreset(idx) {
+        if (!presets[idx]) return;
+        const p = presets[idx];
+        const len = p.indices.length;
+        if (len === 10 || len === 15 || len === 20) {
+            setTargetCount(len);
+        }
+        selectedIndices = [...p.indices];
+        syncCheckboxes();
+        updateSelectionUI();
+    }
+
+    document.getElementById('save-preset-btn').addEventListener('click', () => {
+        let slot = parseInt(document.getElementById('preset-slot').value);
+        let name = document.getElementById('preset-name').value.trim();
+        if (!name) name = `プリセット ${slot + 1}`;
+
+        // 上書き確認ダイアログ
+        if (presets[slot] !== null) {
+            const ok = confirm(`枠${slot + 1}には「${presets[slot].name}」が登録されています。\n「${name}」で上書きしてもよろしいですか？`);
+            if (!ok) return;
+        }
+
+        let indices = selectedExercises.map(ex => allWorkouts.indexOf(ex));
+        presets[slot] = { name: name, indices: indices };
+        localStorage.setItem('workout_presets', JSON.stringify(presets));
+        alert(`「${name}」を枠${slot + 1}に保存しました。`);
+        renderPresetButtons();
+    });
+
+    // ワークアウトリスト生成
+    let currentCategory = "";
+    allWorkouts.forEach((wo, index) => {
+        if (wo.category !== currentCategory) {
+            let catTitle = document.createElement('h3');
+            catTitle.className = 'category-title';
+            catTitle.innerText = wo.category;
+            workoutListDiv.appendChild(catTitle);
+            currentCategory = wo.category;
+        }
+
+        let itemDiv = document.createElement('div');
+        itemDiv.className = 'workout-item';
+
+        let checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.id = 'wo-' + index;
+        checkbox.value = index;
+        
+        checkbox.addEventListener('change', (e) => {
+            let val = parseInt(e.target.value);
+            if (e.target.checked) {
+                if (!selectedIndices.includes(val)) selectedIndices.push(val);
+            } else {
+                selectedIndices = selectedIndices.filter(i => i !== val);
+            }
+            updateSelectionUI();
+        });
+
+        let label = document.createElement('label');
+        label.htmlFor = 'wo-' + index;
+        label.innerHTML = wo.name + (wo.hasSides ? '<span class="side-tag">左右 60秒</span>' : '');
+
+        let link = document.createElement('a');
+        link.href = wo.url;
+        link.target = '_blank';
+        link.className = 'youtube-link';
+        link.innerText = '動画';
+
+        itemDiv.appendChild(checkbox);
+        itemDiv.appendChild(label);
+        itemDiv.appendChild(link);
+        workoutListDiv.appendChild(itemDiv);
+    });
+
+    function updateSelectionUI() {
+        selectCountSpan.innerText = selectedIndices.length;
+        if (selectedIndices.length === targetCount) {
+            toReorderBtn.disabled = false;
+            document.querySelectorAll('#workout-list input[type="checkbox"]:not(:checked)').forEach(cb => cb.disabled = true);
+        } else {
+            toReorderBtn.disabled = true;
+            document.querySelectorAll('#workout-list input[type="checkbox"]').forEach(cb => cb.disabled = false);
+        }
+    }
+
+    toReorderBtn.addEventListener('click', () => {
+        stopPreview();
+        selectedExercises = selectedIndices.map(i => allWorkouts[i]);
+        selectionScreen.style.display = 'none';
+        reorderScreen.style.display = 'block';
+        renderReorderList();
+    });
+
+    backToSelectionBtn.addEventListener('click', () => {
+        selectedIndices = selectedExercises.map(ex => allWorkouts.indexOf(ex));
+        reorderScreen.style.display = 'none';
+        selectionScreen.style.display = 'block';
+    });
+
+    function renderReorderList() {
+        reorderListDiv.innerHTML = '';
+        selectedExercises.forEach((ex, index) => {
+            let div = document.createElement('div');
+            div.className = 'reorder-item';
+            let nameSpan = document.createElement('span');
+            nameSpan.innerHTML = `${index + 1}. ${ex.name}` + (ex.hasSides ? '<span class="side-tag">左右 60秒</span>' : '');
+            let btnDiv = document.createElement('div');
+            btnDiv.className = 'reorder-btns';
+            
+            let upBtn = document.createElement('button');
+            upBtn.innerHTML = '▲';
+            upBtn.disabled = index === 0;
+            upBtn.onclick = () => {
+                [selectedExercises[index - 1], selectedExercises[index]] = [selectedExercises[index], selectedExercises[index - 1]];
+                renderReorderList();
+            };
+            
+            let downBtn = document.createElement('button');
+            downBtn.innerHTML = '▼';
+            downBtn.disabled = index === selectedExercises.length - 1;
+            downBtn.onclick = () => {
+                [selectedExercises[index], selectedExercises[index + 1]] = [selectedExercises[index + 1], selectedExercises[index]];
+                renderReorderList();
+            };
+            
+            btnDiv.appendChild(upBtn);
+            btnDiv.appendChild(downBtn);
+            div.appendChild(nameSpan);
+            div.appendChild(btnDiv);
+            reorderListDiv.appendChild(div);
+        });
+    }
+
+    // Wake Lock
+    async function requestWakeLock() {
+        try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (err) {}
+    }
+    function releaseWakeLock() {
+        if (wakeLock !== null) { wakeLock.release().then(() => { wakeLock = null; }); }
+    }
+    document.addEventListener('visibilitychange', async () => {
+        if (wakeLock !== null && document.visibilityState === 'visible') requestWakeLock();
+    });
+
+    // 音声ガイダンス & BGMダッキング
+    function speak(text) {
+        try {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ja-JP';
+            utterance.onstart = () => {
+                if (soundModeSelect.value === 'bgm') {
+                    workoutBgmAudio.volume = 0.2;
+                    restBgmAudio.volume = 0.2;
+                }
+            };
+            utterance.onend = () => {
+                if (soundModeSelect.value === 'bgm') {
+                    workoutBgmAudio.volume = 1.0;
+                    restBgmAudio.volume = 1.0;
+                }
+            };
+            window.speechSynthesis.speak(utterance);
+        } catch (e) {}
+    }
+
+    function isWorkoutTypePhase() {
+        return currentPhase === 'workout' || currentPhase === 'workout_side1' || currentPhase === 'workout_side2';
+    }
+
+    function switchAudioForPhase(phaseType) { // 'workout' | 'rest' | 'keep'
+        const mode = soundModeSelect.value;
+        if (mode === 'bgm') {
+            stopMetronome();
+            if (phaseType === 'keep') return;
+            try {
+                workoutBgmAudio.pause();
+                restBgmAudio.pause();
+                if (phaseType === 'workout') {
+                    workoutBgmAudio.currentTime = 0;
+                    workoutBgmAudio.play().catch(() => {});
+                } else if (phaseType === 'rest') {
+                    restBgmAudio.currentTime = 0;
+                    restBgmAudio.play().catch(() => {});
+                }
+            } catch (e) {}
+        } else if (mode === 'metronome') {
+            pauseBGM();
+            if (!metronomeTimerId) startMetronome();
+        } else {
+            pauseBGM();
+            stopMetronome();
+        }
+    }
+
+    function pauseBGM() { try { workoutBgmAudio.pause(); restBgmAudio.pause(); } catch (e) {} }
+    function stopBGM() { pauseBGM(); try { workoutBgmAudio.currentTime = 0; restBgmAudio.currentTime = 0; } catch (e) {} }
+
+    function updateTimerUI() {
+        timeLeftDiv.innerText = timeLeft;
+        let percentage = Math.max(0, (timeLeft / currentPhaseTotal) * 100);
+        
+        if (currentPhase === 'prep') {
+            timerCircleDiv.style.background = `conic-gradient(var(--prep) ${percentage}%, #333 0%)`;
+            phaseTextDiv.innerText = "GET READY"; phaseTextDiv.style.color = "var(--prep)";
+        } else if (currentPhase === 'switch') {
+            timerCircleDiv.style.background = `conic-gradient(var(--switch) ${percentage}%, #333 0%)`;
+            phaseTextDiv.innerText = "SWITCH SIDES"; phaseTextDiv.style.color = "var(--switch)";
+        } else if (isWorkoutTypePhase()) {
+            timerCircleDiv.style.background = `conic-gradient(var(--primary) ${percentage}%, #333 0%)`;
+            phaseTextDiv.innerText = (currentPhase === 'workout_side1') ? "WORKOUT (片側)" : (currentPhase === 'workout_side2' ? "WORKOUT (反対側)" : "WORKOUT");
+            phaseTextDiv.style.color = "var(--primary)";
+        } else {
+            timerCircleDiv.style.background = `conic-gradient(var(--rest) ${percentage}%, #333 0%)`;
+            phaseTextDiv.innerText = "REST"; phaseTextDiv.style.color = "var(--rest)";
+        }
+        calorieDisplay.innerText = `累計消費: ${accumulatedCalories.toFixed(1)} kcal`;
+    }
+
+    // ストリーク
+    function getStreak() {
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+        let lastDateStr = localStorage.getItem('last_workout_date');
+        let currentStreak = parseInt(localStorage.getItem('workout_streak') || '0', 10);
+        if (lastDateStr === todayStr) return currentStreak;
+        const yesterday = new Date(now);
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = `${yesterday.getFullYear()}-${yesterday.getMonth() + 1}-${yesterday.getDate()}`;
+        if (lastDateStr === yesterdayStr) return currentStreak + 1;
+        return 1;
+    }
+    function saveStreak(newStreak) {
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+        localStorage.setItem('last_workout_date', todayStr);
+        localStorage.setItem('workout_streak', newStreak.toString());
+    }
+
+    // フェーズ制御
+    function setPhasePrep() {
+        currentPhase = 'prep';
+        timeLeft = 20;
+        currentPhaseTotal = 20;
+        let ex = selectedExercises[currentExerciseIndex];
+        
+        currentNameDiv.innerText = `まもなく開始`;
+        descriptionBox.innerText = `【準備してください】\n\n最初の種目「${ex.name}」のポジションについてください。\n\n【ポイント】\n${ex.desc}`;
+        nextNameDiv.innerText = `1/${selectedExercises.length}: ${ex.name}`;
+        
+        updateTimerUI();
+        switchAudioForPhase('rest');
+        speak(`ワークアウトを開始します。最初の種目は、${ex.name}です。準備してください。`);
+    }
+
+    function setPhaseWorkoutStart() {
+        let ex = selectedExercises[currentExerciseIndex];
+        const totalWorkSec = ex.hasSides ? 60 : 40;
+        const itemCal = ex.mets * WEIGHT_KG * (totalWorkSec / 3600) * 1.05;
+
+        if (ex.hasSides) {
+            currentPhase = 'workout_side1';
+            timeLeft = 30;
+            currentPhaseTotal = 30;
+            currentNameDiv.innerText = `${currentExerciseIndex + 1}/${selectedExercises.length}: ${ex.name} (片側)`;
+        } else {
+            currentPhase = 'workout';
+            timeLeft = 40;
+            currentPhaseTotal = 40;
+            currentNameDiv.innerText = `${currentExerciseIndex + 1}/${selectedExercises.length}: ${ex.name}`;
+        }
+
+        descriptionBox.innerText = `【目安消費】 約 ${itemCal.toFixed(1)} kcal (${totalWorkSec}秒)\n【ポイント】\n${ex.desc}`;
+
+        if (currentExerciseIndex < selectedExercises.length - 1) {
+            nextNameDiv.innerText = `NEXT: ${selectedExercises[currentExerciseIndex + 1].name}`;
+        } else {
+            nextNameDiv.innerText = `NEXT: なし（最後です！）`;
+        }
+        updateTimerUI();
+        switchAudioForPhase('workout');
+        speak(`${ex.name}、スタート！ ${ex.hasSides ? 'まずは片側から行いましょう。' : ''}${ex.desc}`);
+    }
+
+    function setPhaseSwitch() {
+        currentPhase = 'switch';
+        timeLeft = SWITCH_DURATION;
+        currentPhaseTotal = SWITCH_DURATION;
+        let ex = selectedExercises[currentExerciseIndex];
+        currentNameDiv.innerText = `左右切り替え: ${ex.name}`;
+        descriptionBox.innerText = `【左右を切り替えましょう！】\n\n反対側のポジションについてください。`;
+        updateTimerUI();
+        switchAudioForPhase('keep'); // BGMは止めずに継続
+        speak("半分です！左右を切り替えましょう！");
+    }
+
+    function setPhaseWorkoutSide2() {
+        currentPhase = 'workout_side2';
+        timeLeft = 30;
+        currentPhaseTotal = 30;
+        let ex = selectedExercises[currentExerciseIndex];
+        const itemCal = ex.mets * WEIGHT_KG * (60 / 3600) * 1.05;
+
+        currentNameDiv.innerText = `${currentExerciseIndex + 1}/${selectedExercises.length}: ${ex.name} (反対側)`;
+        descriptionBox.innerText = `【目安消費】 約 ${itemCal.toFixed(1)} kcal (60秒)\n【ポイント】\n${ex.desc}`;
+        updateTimerUI();
+        switchAudioForPhase('keep');
+        speak("反対側、スタート！");
+    }
+
+    function setPhaseRest() {
+        if (currentExerciseIndex < selectedExercises.length - 1) {
+            currentPhase = 'rest';
+            timeLeft = 20;
+            currentPhaseTotal = 20;
+            let nextEx = selectedExercises[currentExerciseIndex + 1];
+            currentNameDiv.innerText = `休憩中`;
+            descriptionBox.innerText = `【次の種目: ${nextEx.name}】${nextEx.hasSides ? ' (左右あり・60秒)' : ''}\n${nextEx.desc}`;
+            nextNameDiv.innerText = `NEXT: ${nextEx.name}`;
+            
+            updateTimerUI();
+            switchAudioForPhase('rest');
+            speak(`終了です。休憩です。次は、${nextEx.name}です。`);
+        } else {
+            finishWorkoutSession();
+        }
+    }
+
+    function startTimer() {
+        if (timerId) clearInterval(timerId);
+        timerId = setInterval(() => {
+            if (isPaused) return;
+            timeLeft--;
+            updateTimerUI();
+
+            if (currentPhase === 'prep') {
+                if (timeLeft === 3) speak("3");
+                if (timeLeft === 2) speak("2");
+                if (timeLeft === 1) speak("1");
+                if (timeLeft <= 0) setPhaseWorkoutStart();
+            } else if (currentPhase === 'workout') {
+                if (timeLeft === 20) speak("残り20秒です。半分経過しました！");
+                if (timeLeft === 3) speak("3");
+                if (timeLeft === 2) speak("2");
+                if (timeLeft === 1) speak("1");
+                if (timeLeft <= 0) {
+                    let ex = selectedExercises[currentExerciseIndex];
+                    accumulatedCalories += (ex.mets * WEIGHT_KG * (40 / 3600) * 1.05);
+                    setPhaseRest();
+                }
+            } else if (currentPhase === 'workout_side1') {
+                if (timeLeft === 3) speak("3");
+                if (timeLeft === 2) speak("2");
+                if (timeLeft === 1) speak("1");
+                if (timeLeft <= 0) {
+                    let ex = selectedExercises[currentExerciseIndex];
+                    accumulatedCalories += (ex.mets * WEIGHT_KG * (30 / 3600) * 1.05);
+                    setPhaseSwitch();
+                }
+            } else if (currentPhase === 'switch') {
+                if (timeLeft === 3) speak("3");
+                if (timeLeft === 2) speak("2");
+                if (timeLeft === 1) speak("1");
+                if (timeLeft <= 0) {
+                    accumulatedCalories += (REST_METS * WEIGHT_KG * (SWITCH_DURATION / 3600) * 1.05);
+                    setPhaseWorkoutSide2();
+                }
+            } else if (currentPhase === 'workout_side2') {
+                if (timeLeft === 3) speak("3");
+                if (timeLeft === 2) speak("2");
+                if (timeLeft === 1) speak("1");
+                if (timeLeft <= 0) {
+                    let ex = selectedExercises[currentExerciseIndex];
+                    accumulatedCalories += (ex.mets * WEIGHT_KG * (30 / 3600) * 1.05);
+                    setPhaseRest();
+                }
+            } else if (currentPhase === 'rest') {
+                if (timeLeft === 3) speak("3");
+                if (timeLeft === 2) speak("2");
+                if (timeLeft === 1) speak("1");
+                if (timeLeft <= 0) {
+                    accumulatedCalories += (REST_METS * WEIGHT_KG * (20 / 3600) * 1.05);
+                    currentExerciseIndex++;
+                    setPhaseWorkoutStart();
+                }
+            }
+        }, 1000);
+    }
+
+    // 🎥 動画ボタン
+    videoBtn.addEventListener('click', () => {
+        if (!isPaused) pauseBtn.click();
+        let ex = selectedExercises[currentExerciseIndex];
+        if (currentPhase === 'rest' && currentExerciseIndex < selectedExercises.length - 1) {
+            ex = selectedExercises[currentExerciseIndex + 1];
+        }
+        if (ex && ex.url) window.open(ex.url, '_blank');
+    });
+
+    // スキップボタン
+    skipBtn.addEventListener('click', () => {
+        if (isPaused) { isPaused = false; pauseBtn.innerText = "一時停止"; }
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+
+        let timeSpent = currentPhaseTotal - timeLeft;
+        let ex = selectedExercises[currentExerciseIndex];
+
+        if (currentPhase === 'prep') {
+            setPhaseWorkoutStart();
+        } else if (currentPhase === 'workout') {
+            accumulatedCalories += (ex.mets * WEIGHT_KG * (timeSpent / 3600) * 1.05);
+            setPhaseRest();
+        } else if (currentPhase === 'workout_side1') {
+            accumulatedCalories += (ex.mets * WEIGHT_KG * (timeSpent / 3600) * 1.05);
+            setPhaseSwitch();
+        } else if (currentPhase === 'switch') {
+            accumulatedCalories += (REST_METS * WEIGHT_KG * (timeSpent / 3600) * 1.05);
+            setPhaseWorkoutSide2();
+        } else if (currentPhase === 'workout_side2') {
+            accumulatedCalories += (ex.mets * WEIGHT_KG * (timeSpent / 3600) * 1.05);
+            setPhaseRest();
+        } else if (currentPhase === 'rest') {
+            accumulatedCalories += (REST_METS * WEIGHT_KG * (timeSpent / 3600) * 1.05);
+            currentExerciseIndex++;
+            if (currentExerciseIndex < selectedExercises.length) {
+                speak("スキップしました。");
+                setPhaseWorkoutStart();
+            } else {
+                finishWorkoutSession();
+                return;
+            }
+        }
+        if (timerId) clearInterval(timerId);
+        startTimer();
+    });
+
+    function finishWorkoutSession() {
+        const total = accumulatedCalories.toFixed(1);
+        saveWorkoutRecord(total, selectedExercises.map(e => e.name));
+        const streak = getStreak();
+        saveStreak(streak);
+        
+        let streakMsg = streak > 1 ? `${streak}日連続達成です！素晴らしい継続力ですね！` : `今日のワークアウト完了です！`;
+        speak(`お疲れ様でした！今日も素晴らしい頑張りでしたね！ ${streakMsg} 総消費カロリーは、約${Math.round(accumulatedCalories)}キロカロリーです。明日も頑張りましょう！`);
+        alert(`🎉 ワークアウト完了！\n\n🔥 ${streak}日連続達成中！\n総消費カロリー: 約 ${total} kcal\n\n記録を保存しました。`);
+        stopWorkout();
+    }
+
+    function saveWorkoutRecord(totalKcal, names) {
+        const history = JSON.parse(localStorage.getItem('workout_history') || '[]');
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        history.unshift({ date: dateStr, calories: totalKcal, exercises: names });
+        localStorage.setItem('workout_history', JSON.stringify(history));
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const history = JSON.parse(localStorage.getItem('workout_history') || '[]');
+        historyListContainer.innerHTML = '';
+        if (history.length === 0) {
+            historyListContainer.innerHTML = '<p style="color:var(--text-muted); text-align:center; font-size:13px;">履歴はまだありません</p>';
+            return;
+        }
+        history.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'history-card';
+            card.innerHTML = `
+                <div class="history-header">
+                    <span>${item.date}</span>
+                    <span>${item.calories} kcal</span>
+                </div>
+                <div class="history-items">${item.exercises.join('、')}</div>
+            `;
+            historyListContainer.appendChild(card);
+        });
+    }
+
+    clearHistoryBtn.addEventListener('click', () => {
+        if (confirm("これまでのワークアウト履歴をすべて削除しますか？")) {
+            localStorage.removeItem('workout_history');
+            localStorage.removeItem('workout_streak');
+            localStorage.removeItem('last_workout_date');
+            renderHistory();
+        }
+    });
+
+    exportCsvBtn.addEventListener('click', () => {
+        const history = JSON.parse(localStorage.getItem('workout_history') || '[]');
+        if (history.length === 0) { alert("保存する履歴がありません。"); return; }
+        
+        let csv = "\uFEFF日時,消費カロリー(kcal),実施種目\n";
+        history.forEach(item => {
+            const exercises = `"${item.exercises.join('、')}"`;
+            csv += `${item.date},${item.calories},${exercises}\n`;
+        });
+        
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "workout_history.csv";
+        link.click();
+    });
+
+    finalStartBtn.addEventListener('click', () => {
+        stopPreview();
+        currentExerciseIndex = 0; accumulatedCalories = 0; isPaused = false;
+        pauseBtn.innerText = "一時停止";
+        reorderScreen.style.display = 'none';
+        workoutScreen.style.display = 'block';
+        
+        let currentStreak = getStreak();
+        if (currentStreak > 0) {
+            streakDisplay.style.display = "inline-block"; streakDisplay.innerText = `🔥 ${currentStreak}日目`;
+        } else {
+            streakDisplay.style.display = "none";
+        }
+        
+        requestWakeLock();
+        setPhasePrep();
+        startTimer();
+    });
+
+    pauseBtn.addEventListener('click', () => {
+        isPaused = !isPaused;
+        if (isPaused) {
+            pauseBtn.innerText = "再開";
+            pauseBGM();
+            stopMetronome();
+            speak("一時停止しました");
+            releaseWakeLock();
+        } else {
+            pauseBtn.innerText = "一時停止";
+            if (soundModeSelect.value === 'bgm') {
+                if (isWorkoutTypePhase() || currentPhase === 'switch') workoutBgmAudio.play().catch(() => {});
+                else restBgmAudio.play().catch(() => {});
+            } else if (soundModeSelect.value === 'metronome') {
+                startMetronome();
+            }
+            speak("再開します");
+            requestWakeLock();
+        }
+    });
+
+    stopBtn.addEventListener('click', () => {
+        if (confirm("ワークアウトを終了して最初に戻りますか？")) stopWorkout();
+    });
+
+    function stopWorkout() {
+        if (timerId) clearInterval(timerId);
+        timerId = null;
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        stopBGM();
+        stopMetronome();
+        releaseWakeLock();
+        workoutScreen.style.display = 'none'; selectionScreen.style.display = 'block';
+        isPaused = false; pauseBtn.innerText = "一時停止";
+        renderHistory();
+    }
+
+    renderHistory();
+    renderPresetButtons();
+</script>
+</body>
+</html>
