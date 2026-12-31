@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ワークアウトタイマー v8</title>
+    <title>ワークアウトタイマー v8.1</title>
     <style>
         :root {
             --primary: #FF5722;
@@ -248,7 +248,7 @@
 
 <!-- 1. 選択画面 -->
 <div class="container" id="selection-screen">
-    <h1>ワークアウトタイマー <span style="font-size: 14px; color: #FFC107;">v8</span></h1>
+    <h1>ワークアウトタイマー <span style="font-size: 14px; color: #FFC107;">v8.1</span></h1>
     
     <!-- 種目数モード選択 -->
     <div class="card-panel">
@@ -347,7 +347,7 @@
 
 <!-- 2. 順番変更画面 -->
 <div class="container" id="reorder-screen">
-    <h1>順番の確認・変更 <span style="font-size: 14px; color: #FFC107;">v8</span></h1>
+    <h1>順番の確認・変更 <span style="font-size: 14px; color: #FFC107;">v8.1</span></h1>
     <p style="text-align:center; font-size:13px; color:var(--text-muted);">矢印ボタンで順番を入れ替えられます</p>
     
     <div class="card-panel" id="reorder-list"></div>
@@ -511,6 +511,7 @@
     let audioCtx = null;
     let metronomeTimerId = null;
     let isPreviewingMetronome = false;
+    let currentPreviewBtn = null;
 
     function playMetronomeClick() {
         try {
@@ -687,7 +688,6 @@
     });
 
     // 試聴機能
-    let currentPreviewBtn = null;
     function stopPreview() {
         try { previewAudio.pause(); previewAudio.currentTime = 0; } catch (e) {}
         if (isPreviewingMetronome) {
